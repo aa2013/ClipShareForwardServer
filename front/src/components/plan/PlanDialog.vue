@@ -24,6 +24,8 @@
             color="primary"
             density="comfortable"
             type="number"
+            persistent-hint
+            :hint="t('plans.rateLimitHint')"
             :rules="numericRules"
           />
           <v-text-field
@@ -33,6 +35,8 @@
             color="primary"
             density="comfortable"
             type="number"
+            persistent-hint
+            :hint="t('plans.lifespanHint')"
             :rules="numericRules"
           />
           <v-text-field
@@ -42,7 +46,9 @@
             color="primary"
             density="comfortable"
             type="number"
-            :rules="numericRules"
+            persistent-hint
+            :hint="t('plans.deviceLimitHint')"
+            :rules="deviceLimitRules"
           />
           <v-textarea variant="outlined" :label="t('plans.remark')" density="comfortable" color="primary" rows="2" v-model="submitData!.remark" />
         </div>
@@ -80,9 +86,16 @@ const daySeconds = 24 * 60 * 60
 const isEdit = computed(() => !!props.data)
 const submitData = ref<PlanType>({} as PlanType)
 const isFormValid = ref<boolean>(false)
+// 留空或 0 表示不限制，这两种情况下不做数值校验
+const isEmptyValue = (value: unknown) => value === '' || value === null || value === undefined || Number(value) === 0
 const numericRules = [
-  (value: number) => value >= 0 || t('validation.cannotBeNegative'),
-  (value: number) => /^\d+$/.test(String(value)) || t('validation.cannotBeDecimal'),
+  (value: number) => isEmptyValue(value) || value >= 0 || t('validation.cannotBeNegative'),
+  (value: number) => isEmptyValue(value) || /^\d+$/.test(String(value)) || t('validation.cannotBeDecimal'),
+]
+// 后端对已填写的设备数量要求 >= 1（留空或 0 视为不限制）
+const deviceLimitRules = [
+  (value: number) => isEmptyValue(value) || Number.isInteger(Number(value)) || t('validation.cannotBeDecimal'),
+  (value: number) => isEmptyValue(value) || Number(value) >= 1 || t('validation.minimum', { value: 1 }),
 ]
 
 watch(() => props.data, (newV) => {
@@ -108,8 +121,10 @@ const onOkClick = () => {
   }
   let promise
   const data = { ...submitData.value! }
+  // 留空或 0 表示不限制：置为 undefined，序列化时字段被省略，后端存 NULL
   data.lifespan = data.lifespan ? data.lifespan * daySeconds : undefined
   data.rate = data.rate ? data.rate * 1024 : undefined
+  data.deviceLimit = data.deviceLimit ? data.deviceLimit : undefined
   if (isEdit.value) {
     promise = planReq.editPlan(data)
   } else {

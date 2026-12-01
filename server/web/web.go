@@ -231,6 +231,7 @@ func editPlan(c *gin.Context) {
 	if err != nil {
 		panic(err)
 	}
+	forward.UpdateConnPlanTypeCache(planDto)
 	successResult(c, true)
 }
 func getPlans(c *gin.Context) {

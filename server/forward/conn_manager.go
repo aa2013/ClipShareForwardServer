@@ -41,6 +41,10 @@ func GetDataSyncTransferLimited(devId string) int {
 	if types.AppConfig.PublicMode {
 		return 0
 	}
+	// 无计划或计划未设置限速时视为不限速
+	if sktInfo.PlanType == nil || sktInfo.PlanType.Rate == nil {
+		return 0
+	}
 	return int(*sktInfo.PlanType.Rate)
 }
 func GetFileSyncTransferLimited(devId string) int {

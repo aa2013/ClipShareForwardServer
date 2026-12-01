@@ -87,7 +87,11 @@ func UpdatePlanStatus(id string, enable bool) error {
 }
 func UpdatePlan(plan PlanType) error {
 	checkDb()
-	result := AppDb.Model(&PlanType{}).Where("id = ?", plan.Id).Updates(plan)
+	// 必须显式指定列：Updates 传入结构体时会跳过 nil 字段，
+	// 导致把限速/有效期/设备数改回“不限制”（NULL）无法保存
+	result := AppDb.Model(&PlanType{}).Where("id = ?", plan.Id).
+		Select("name", "rate", "lifespan", "device_limit", "remark").
+		Updates(plan)
 	return result.Error
 }
 
