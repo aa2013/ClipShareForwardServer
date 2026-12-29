@@ -1,3 +1,3 @@
 package utils
 
-const Version = "1.1.6"
+const Version = "1.1.7"
