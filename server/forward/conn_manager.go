@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"slices"
 	"strconv"
@@ -27,6 +28,25 @@ type connListenerInfo struct {
 
 func isUnlimitedDevice(devId string) bool {
 	return slices.Contains(types.AppConfig.GetUnlimitedDeviceIds(), devId)
+}
+
+//sendFile 连接信封字段：仅用于建立本次连接，不透传给接收端
+var sendFileConnKeys = []string{"connType", "self", "target", "platform", "appVersion", "devName", "key"}
+
+//buildSendFileNotice 以服务器填充的 [notice] 为准，其余非连接层字段从发送端消息透传给接收端（如文件 MD5），
+//后续新增的文件元数据字段无需改动服务器；[notice] 已有字段与连接层字段不会被发送端覆盖
+func buildSendFileNotice(notice map[string]string, msg map[string]string) map[string]string {
+	result := maps.Clone(notice)
+	for key, value := range msg {
+		if _, exists := result[key]; exists {
+			continue
+		}
+		if slices.Contains(sendFileConnKeys, key) {
+			continue
+		}
+		result[key] = value
+	}
+	return result
 }
 func GetDataSyncTransferLimited(devId string) int {
 	socketMapsMu.RLock()
@@ -351,14 +371,15 @@ func onSendFileTypeConnected(conn net.Conn, msgInfo connListenerInfo) {
 		Unlimited:  isUnlimitedDevice(selfId),
 	}
 	socketMapsMu.Unlock()
-	sendData, _ := json.Marshal(map[string]string{
+	notice := map[string]string{
 		"type":     sendFile,
 		"sender":   selfId,
 		"size":     strSize,
 		"fileName": fileName,
 		"fileId":   fileId,
 		"userId":   userId,
-	})
+	}
+	sendData, _ := json.Marshal(buildSendFileNotice(notice, msg))
 	err := sendPacket(targetConn.Conn, sendData)
 	if err != nil {
 		logs.Error("send data failed: ", err, "self: ", selfId)
