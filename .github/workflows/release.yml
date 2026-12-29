@@ -15,7 +15,9 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # 固定 24.04：其 GCC 13 产出的 amd64 二进制 ISA note 为 baseline；
+    # ubuntu-latest 的 GCC 15 会标记 x86-64-v3，导致老 CPU（如群晖 J3455）报 CPU ISA level 错误
+    runs-on: ubuntu-24.04
 
     steps:
       - uses: actions/checkout@v4
